@@ -30,6 +30,11 @@ def capture(conn,code,body,actor):
         raise DomainError(409,"Installed shade belongs to a different production lot")
     if body.minimum_lux<physical["min_lux"] or body.measured_visibility<physical["min_visibility"]:
         raise DomainError(409,"Actual installation fails minimum lux or lateral visibility")
+    # A label restored from a trial only guessed the lot; the real on-site piece
+    # must still be that same lot for the reclaimer to stand.
+    label=conn.execute("SELECT * FROM shade_piece_labels WHERE piece_ref=%s",(body.piece_ref,)).fetchone()
+    if label and label["lot_code"]!=body.lot_code:
+        raise DomainError(409,"On-site piece contradicts the recovered shade label")
     return conn.execute("INSERT INTO installed_shade_proofs(order_code,scope_code,piece_ref,witness_ref,measured_visibility,minimum_lux,checked_by) "
                         "VALUES (%s,%s,%s,%s,%s,%s,%s) RETURNING *",
                         (ticket["code"],body.scope_code,body.piece_ref,body.witness_ref,
